@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #F8F8FA; min-height: 100vh; color: #111827; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 99px; }
+  input:focus, select:focus, textarea:focus { outline: none; }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: translateY(0) } }
+
+  /* Header */
+  .header { background: #fff; border-bottom: 1px solid #E5E7EB; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #6366F1, #8B5CF6); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; font-weight: 700; }
+  .header-title { font-size: 21px; font-family: 'Instrument Serif', Georgia, serif; color: #111827; line-height: 1.1; }
+  .header-sub { font-size: 12px; color: #9CA3AF; font-weight: 500; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Inputs */
+  .search-wrap { position: relative; }
+  .search-wrap input { padding: 8px 12px 8px 32px; border: 1.5px solid #E5E7EB; border-radius: 10px; font-size: 13px; font-family: 'DM Sans', sans-serif; width: 200px; background: #FAFAFA; outline: none; }
+  .search-wrap input:focus { border-color: #6366F1; }
+  .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; color: #9CA3AF; }
+  .filter-select { padding: 8px 10px; border: 1.5px solid #E5E7EB; border-radius: 10px; font-size: 12px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; background: #FAFAFA; color: #374151; }
+
+  /* View toggle */
+  .view-toggle { display: flex; border: 1.5px solid #E5E7EB; border-radius: 10px; overflow: hidden; }
+  .view-toggle button { padding: 7px 14px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'DM Sans', sans-serif; text-transform: capitalize; background: #FAFAFA; color: #6B7280; }
+  .view-toggle button.active { background: #6366F1; color: #fff; }
+
+  /* New button */
+  .btn-new { padding: 8px 18px; border-radius: 10px; border: none; background: #6366F1; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; box-shadow: 0 2px 8px rgba(99,102,241,0.25); display: flex; align-items: center; gap: 5px; }
+
+  /* Content */
+  .content { padding: 24px 32px; }
+
+  /* Board */
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; min-height: 400px; }
+  .column { border-radius: 14px; padding: 8px; transition: background 0.2s; min-height: 300px; }
+  .column.drag-over { background: var(--col-bg); }
+  .col-header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 0 6px; }
+  .col-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .col-label { font-size: 13px; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.04em; }
+  .col-count { font-size: 11.5px; font-weight: 700; color: #9CA3AF; background: #F3F4F6; padding: 1px 8px; border-radius: 99px; }
+  .col-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Card */
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; cursor: grab; border: 1px solid #E5E7EB; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 10px; }
+  .card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); transform: translateY(-1px); }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .card-name { font-size: 14px; font-weight: 700; color: #111827; font-family: 'Instrument Serif', Georgia, serif; line-height: 1.3; flex: 1; }
+  .card-desc { font-size: 12.5px; color: #6B7280; line-height: 1.45; }
+  .card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .card-bottom { display: flex; justify-content: space-between; align-items: center; }
+  .card-bottom-left { display: flex; align-items: center; gap: 8px; }
+
+  /* Priority badge */
+  .priority-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+  .priority-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* Tag pill */
+  .tag-pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; }
+
+  /* Progress bar */
+  .progress-wrap { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .progress-track { flex: 1; height: 4px; background: #E5E7EB; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+  .progress-label { font-size: 11px; color: #9CA3AF; font-weight: 600; white-space: nowrap; }
+
+  /* Avatar stack */
+  .avatar-stack { display: flex; margin-left: 4px; }
+  .avatar { border-radius: 50%; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; position: relative; letter-spacing: -0.02em; }
+
+  /* Credential badge */
+  .cred-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: #6366F1; background: #EEF2FF; padding: 2px 7px; border-radius: 99px; }
+
+  /* Due date */
+  .due-date { font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 3px; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; animation: fadeIn 0.2s ease; }
+  .modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 560px; max-height: 85vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,0.18); animation: slideUp 0.25s ease; padding: 28px 28px 20px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .modal-title { font-size: 22px; font-family: 'Instrument Serif', Georgia, serif; color: #111827; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #9CA3AF; padding: 4px; line-height: 1; }
+  .form-fields { display: flex; flex-direction: column; gap: 18px; }
+  .form-label { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 0.04em; }
+  .form-input { width: 100%; padding: 10px 12px; border: 1.5px solid #E5E7EB; border-radius: 10px; font-size: 14px; font-family: 'DM Sans', sans-serif; outline: none; background: #FAFAFA; transition: border 0.2s; }
+  .form-input:focus { border-color: #6366F1; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-actions { display: flex; justify-content: space-between; margin-top: 28px; padding-bottom: 8px; }
+  .btn-delete { padding: 10px 18px; border-radius: 10px; border: 1.5px solid #FCA5A5; background: #FFF5F5; color: #DC2626; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .btn-cancel { padding: 10px 18px; border-radius: 10px; border: 1.5px solid #E5E7EB; background: #fff; color: #6B7280; font-weight: 600; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .btn-save { padding: 10px 22px; border-radius: 10px; border: none; background: #6366F1; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+
+  /* Team member chips */
+  .team-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .team-chip { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; border: 2px solid #E5E7EB; background: #fff; cursor: pointer; font-size: 12px; font-weight: 600; color: #6B7280; transition: all 0.15s; }
+  .team-chip.selected { background: var(--chip-bg); border-color: var(--chip-color); color: var(--chip-color); }
+  .team-chip-avatar { width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  /* Subtask row in form */
+  .subtask-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .subtask-row input[type="checkbox"] { accent-color: #6366F1; width: 16px; height: 16px; cursor: pointer; }
+  .subtask-text { flex: 1; font-size: 13px; color: #374151; }
+  .subtask-text.done { color: #9CA3AF; text-decoration: line-through; }
+  .subtask-remove { background: none; border: none; cursor: pointer; color: #D1D5DB; font-size: 16px; padding: 2px; line-height: 1; }
+
+  /* Credentials */
+  .cred-card { background: #F8F7FF; border: 1.5px solid #E0DFFE; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .cred-header { display: flex; justify-content: space-between; align-items: center; }
+  .cred-platform { font-size: 12.5px; font-weight: 700; color: #4F46E5; }
+  .cred-actions { display: flex; gap: 6px; align-items: center; }
+  .cred-actions button { background: none; border: none; cursor: pointer; padding: 2px; line-height: 1; }
+  .cred-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cred-label { font-size: 10px; color: #9CA3AF; font-weight: 600; }
+  .cred-value { font-size: 12.5px; color: #374151; font-family: 'DM Mono', 'DM Sans', monospace; font-weight: 500; padding: 4px 0; word-break: break-all; }
+  .cred-add-wrap { background: #FAFAFA; border: 1.5px dashed #D1D5DB; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .cred-add-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .btn-add-cred { padding: 6px 14px; border-radius: 8px; border: 1.5px solid #E0DFFE; background: #F8F7FF; color: #6366F1; font-weight: 700; font-size: 12px; cursor: pointer; align-self: flex-start; }
+
+  /* List view */
+  .list-table-wrap { background: #fff; border-radius: 14px; border: 1px solid #E5E7EB; overflow: hidden; }
+  .list-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .list-table th { padding: 12px 16px; text-align: left; font-weight: 700; color: #6B7280; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1.5px solid #E5E7EB; }
+  .list-table td { padding: 14px 16px; }
+  .list-table tr { border-bottom: 1px solid #F3F4F6; cursor: pointer; transition: background 0.15s; }
+  .list-table tbody tr:hover { background: #FAFAFA; }
+  .list-project-name { font-weight: 700; color: #111827; font-family: 'Instrument Serif', Georgia, serif; font-size: 14px; }
+  .status-pill { padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+
+  /* Tasks view */
+  .tasks-view { display: flex; flex-direction: column; gap: 24px; }
+  .tasks-stats-row { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+  .tasks-donut-card { background: #fff; border-radius: 16px; border: 1px solid #E5E7EB; padding: 24px 28px; display: flex; align-items: center; gap: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .tasks-progress-card { background: #fff; border-radius: 16px; border: 1px solid #E5E7EB; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .tasks-progress-title { margin: 0 0 16px 0; font-size: 14px; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-item { display: flex; align-items: center; gap: 10px; }
+  .stat-box { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
+  .stat-label { font-size: 12.5px; font-weight: 600; color: #6B7280; }
+  .project-bar-row { display: flex; align-items: center; gap: 12px; }
+  .project-bar-name { width: 140px; display: flex; align-items: center; gap: 7px; flex-shrink: 0; overflow: hidden; }
+  .project-bar-name-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .project-bar-name-text { font-size: 12.5px; font-weight: 700; color: #111827; font-family: 'Instrument Serif', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-bar { flex: 1; height: 6px; background: #F3F4F6; border-radius: 99px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+  .project-bar-pct { font-size: 11px; font-weight: 700; color: #6B7280; min-width: 32px; text-align: right; }
+  .project-bar-count { font-size: 10px; font-weight: 600; color: #9CA3AF; min-width: 36px; text-align: right; }
+  .project-bar-status { padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 700; white-space: nowrap; }
+  .tasks-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .tasks-heading { font-size: 16px; font-family: 'Instrument Serif', Georgia, serif; color: #111827; }
+  .tasks-heading-count { font-size: 13px; font-weight: 500; color: #9CA3AF; margin-left: 8px; font-family: 'DM Sans', sans-serif; }
+  .tasks-selects { display: flex; gap: 8px; }
+  .tasks-selects select { padding: 6px 10px; border: 1.5px solid #E5E7EB; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; background: #fff; color: #374151; }
+  .task-group { background: #fff; border-radius: 14px; border: 1px solid #E5E7EB; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .task-group-header { padding: 12px 18px; border-bottom: 1px solid #F3F4F6; display: flex; align-items: center; justify-content: space-between; }
+  .task-group-left { display: flex; align-items: center; gap: 10px; }
+  .task-group-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .task-group-name { font-size: 14px; font-weight: 700; font-family: 'Instrument Serif', Georgia, serif; }
+  .task-group-badge { font-size: 10.5px; font-weight: 700; color: #9CA3AF; background: #F3F4F6; padding: 1px 8px; border-radius: 99px; }
+  .task-group-progress { width: 100px; display: flex; align-items: center; gap: 6px; }
+  .task-group-pct { font-size: 10.5px; font-weight: 700; color: #9CA3AF; }
+  .task-row { padding: 10px 18px; display: flex; align-items: center; gap: 12px; transition: background 0.15s; border-bottom: 1px solid #F9FAFB; }
+  .task-row:last-child { border-bottom: none; }
+  .task-row:hover { background: #FAFCFF; }
+  .task-row input[type="checkbox"] { accent-color: #6366F1; width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
+  .task-text { flex: 1; font-size: 13px; font-weight: 600; color: #374151; }
+  .task-text.done { font-weight: 500; color: #B0B5BF; text-decoration: line-through; }
+  .task-project-pill { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .task-priority-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .task-due { font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .empty-state { background: #fff; border-radius: 14px; border: 1px solid #E5E7EB; padding: 40px 20px; text-align: center; color: #9CA3AF; font-size: 14px; }
+
+  @media (max-width: 900px) {
+    .board { grid-template-columns: 1fr 1fr; }
+    .tasks-stats-row { grid-template-columns: 1fr; }
+    .header { padding: 14px 16px; }
+    .content { padding: 16px; }
+  }
+  @media (max-width: 600px) {
+    .board { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .cred-add-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────
+const API_BASE = window.location.origin + '/api';
+
+const COLUMNS = [
+  { id: 'backlog', label: 'Backlog', color: '#6B7280', bg: '#F3F4F6' },
+  { id: 'in_progress', label: 'In Progress', color: '#D97706', bg: '#FEF3C7' },
+  { id: 'review', label: 'Review', color: '#7C3AED', bg: '#EDE9FE' },
+  { id: 'done', label: 'Done', color: '#059669', bg: '#D1FAE5' },
+];
+const PRIORITIES = [
+  { id: 'low', label: 'Low', color: '#6B7280', dot: '#9CA3AF' },
+  { id: 'medium', label: 'Medium', color: '#D97706', dot: '#FBBF24' },
+  { id: 'high', label: 'High', color: '#DC2626', dot: '#F87171' },
+  { id: 'urgent', label: 'Urgent', color: '#7C2D12', dot: '#EF4444' },
+];
+const AVATARS = [
+  { name: 'You', color: '#6366F1', initials: 'YO' },
+  { name: 'Alex', color: '#EC4899', initials: 'AL' },
+  { name: 'Sam', color: '#14B8A6', initials: 'SA' },
+  { name: 'Jordan', color: '#F59E0B', initials: 'JO' },
+  { name: 'Morgan', color: '#8B5CF6', initials: 'MO' },
+  { name: 'Casey', color: '#EF4444', initials: 'CA' },
+  { name: 'Riley', color: '#06B6D4', initials: 'RI' },
+  { name: 'Taylor', color: '#84CC16', initials: 'TA' },
+];
+const TAG_PALETTE = [
+  { bg: '#DBEAFE', text: '#1E40AF' }, { bg: '#FCE7F3', text: '#9D174D' },
+  { bg: '#FEF3C7', text: '#92400E' }, { bg: '#D1FAE5', text: '#065F46' },
+  { bg: '#EDE9FE', text: '#5B21B6' }, { bg: '#FEE2E2', text: '#991B1B' },
+  { bg: '#CCFBF1', text: '#115E59' }, { bg: '#FFF7ED', text: '#9A3412' },
+  { bg: '#F0FDF4', text: '#166534' }, { bg: '#FDF2F8', text: '#831843' },
+  { bg: '#ECFEFF', text: '#155E75' }, { bg: '#FFFBEB', text: '#854D0E' },
+  { bg: '#F5F3FF', text: '#4C1D95' }, { bg: '#FEF2F2', text: '#7F1D1D' },
+  { bg: '#F0F9FF', text: '#0C4A6E' }, { bg: '#FEFCE8', text: '#713F12' },
+];
+const PROJECT_PALETTE = [
+  { accent: '#6366F1', bg: '#EEF2FF', light: '#C7D2FE' },
+  { accent: '#EC4899', bg: '#FDF2F8', light: '#FBCFE8' },
+  { accent: '#14B8A6', bg: '#F0FDFA', light: '#99F6E4' },
+  { accent: '#F59E0B', bg: '#FFFBEB', light: '#FDE68A' },
+  { accent: '#8B5CF6', bg: '#F5F3FF', light: '#DDD6FE' },
+  { accent: '#EF4444', bg: '#FEF2F2', light: '#FECACA' },
+  { accent: '#06B6D4', bg: '#ECFEFF', light: '#A5F3FC' },
+  { accent: '#84CC16', bg: '#F7FEE7', light: '#BEF264' },
+  { accent: '#D946EF', bg: '#FDF4FF', light: '#F0ABFC' },
+  { accent: '#0EA5E9', bg: '#F0F9FF', light: '#BAE6FD' },
+  { accent: '#F97316', bg: '#FFF7ED', light: '#FED7AA' },
+  { accent: '#10B981', bg: '#ECFDF5', light: '#A7F3D0' },
+  { accent: '#BE185D', bg: '#FFF1F2', light: '#FDA4AF' },
+  { accent: '#7C3AED', bg: '#F5F3FF', light: '#C4B5FD' },
+  { accent: '#0D9488', bg: '#F0FDFA', light: '#5EEAD4' },
+  { accent: '#CA8A04', bg: '#FEFCE8', light: '#FDE047' },
+  { accent: '#4F46E5', bg: '#EEF2FF', light: '#A5B4FC' },
+  { accent: '#DB2777', bg: '#FDF2F8', light: '#F9A8D4' },
+  { accent: '#059669', bg: '#ECFDF5', light: '#6EE7B7' },
+  { accent: '#EA580C', bg: '#FFF7ED', light: '#FDBA74' },
+];
+const DEFAULT_PROJECTS = [
+  { id:'p1', name:'Website Redesign', description:'Overhaul the company website with new branding', status:'in_progress', priority:'high', assignees:['You','Alex','Sam'], dueDate:'2026-03-20', tags:['design','frontend'], created:Date.now()-86400000*5, subtasks:[{id:'s1',text:'Wireframes',done:true},{id:'s2',text:'Visual design',done:true},{id:'s3',text:'Frontend build',done:false},{id:'s4',text:'QA & launch',done:false}], credentials:[{id:'c1',platform:'GitHub',username:'acme-design',password:'gh_tok_xxxx'},{id:'c2',platform:'Figma',username:'team@acme.co',password:'figma2026!'}] },
+  { id:'p2', name:'Q1 Marketing Campaign', description:'Plan and execute Q1 marketing initiatives', status:'review', priority:'medium', assignees:['Jordan','Morgan'], dueDate:'2026-03-15', tags:['marketing'], created:Date.now()-86400000*10, subtasks:[{id:'s5',text:'Campaign brief',done:true},{id:'s6',text:'Asset creation',done:true},{id:'s7',text:'Review & approve',done:false}], credentials:[{id:'c3',platform:'Instagram',username:'@acme_official',password:'ig_pass_2026'},{id:'c4',platform:'Facebook',username:'acme.marketing',password:'fb_secure!'},{id:'c5',platform:'Twitter/X',username:'@AcmeHQ',password:'x_pass_2026'}] },
+  { id:'p3', name:'Mobile App v2.0', description:'Major update with new features and performance improvements', status:'backlog', priority:'urgent', assignees:['You','Casey','Riley'], dueDate:'2026-04-30', tags:['mobile','engineering'], created:Date.now()-86400000*2, subtasks:[{id:'s8',text:'Feature spec',done:false},{id:'s9',text:'UI/UX design',done:false},{id:'s10',text:'Development',done:false},{id:'s11',text:'Testing',done:false}], credentials:[{id:'c6',platform:'App Store Connect',username:'dev@acme.co',password:'asc_2026!'}] },
+  { id:'p4', name:'Internal Wiki Setup', description:'Set up knowledge base for the team', status:'done', priority:'low', assignees:['Taylor'], dueDate:'2026-03-01', tags:['operations'], created:Date.now()-86400000*15, subtasks:[{id:'s12',text:'Choose platform',done:true},{id:'s13',text:'Migrate docs',done:true}], credentials:[] },
+];
+
+// ─── STATE ───────────────────────────────────────────────
+let projects = [];
+let currentView = 'board';
+let searchQuery = '';
+let filterPriority = 'all';
+let filterAssignee = 'all';
+let tasksGroupBy = 'project';
+let tasksShowOnly = 'all';
+let dragProjectId = null;
+
+// ─── HELPERS ─────────────────────────────────────────────
+function uid() { return 'id_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function formatDate(d) { if (!d) return ''; return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function daysUntil(d) { if (!d) return null; const now=new Date(); now.setHours(0,0,0,0); const t=new Date(d); t.setHours(0,0,0,0); return Math.ceil((t-now)/86400000); }
+function getAvatar(name) { return AVATARS.find(a=>a.name===name)||{name,color:'#6B7280',initials:name.slice(0,2).toUpperCase()}; }
+function getTagColor(tag) { const k=tag.toLowerCase(); let h=0; for(let i=0;i<k.length;i++){h=k.charCodeAt(i)+((h<<5)-h);h|=0;} return TAG_PALETTE[Math.abs(h)%TAG_PALETTE.length]; }
+function buildColorById() { const m={}; projects.forEach((p,i)=>{m[p.id]=PROJECT_PALETTE[i%PROJECT_PALETTE.length];}); return m; }
+function buildColorByName() { const m={}; projects.forEach((p,i)=>{m[p.name]=PROJECT_PALETTE[i%PROJECT_PALETTE.length];}); return m; }
+function getFiltered() {
+  return projects.filter(p => {
+    if (searchQuery && !p.name.toLowerCase().includes(searchQuery.toLowerCase()) && !(p.description||'').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    if (filterPriority !== 'all' && p.priority !== filterPriority) return false;
+    if (filterAssignee !== 'all' && !p.assignees.includes(filterAssignee)) return false;
+    return true;
+  });
+}
+function getStats() {
+  return { total: projects.length, done: projects.filter(p=>p.status==='done').length, overdue: projects.filter(p=>{const d=daysUntil(p.dueDate);return d!==null&&d<0&&p.status!=='done';}).length };
+}
+
+// ─── API ─────────────────────────────────────────────────
+async function apiGet() { const r=await fetch(API_BASE+'/projects'); return r.json(); }
+async function apiSaveAll(ps) { await fetch(API_BASE+'/projects',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(ps)}); }
+async function apiSave(p) { await fetch(API_BASE+'/projects/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}); }
+async function apiDelete(id) { await fetch(API_BASE+'/projects/'+id,{method:'DELETE'}); }
+async function apiSeed(ps) { await fetch(API_BASE+'/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ps)}); }
+
+// ─── RENDER HELPERS ──────────────────────────────────────
+function renderAvatarStack(names, size=24) {
+  let html = '<div class="avatar-stack">';
+  names.slice(0,4).forEach((name,i) => {
+    const a = getAvatar(name);
+    html += `<div class="avatar" title="${esc(name)}" style="width:${size}px;height:${size}px;background:${a.color};font-size:${size*0.38}px;margin-left:${i>0?-8:0}px;z-index:${names.length-i}">${esc(a.initials)}</div>`;
+  });
+  if (names.length > 4) html += `<div class="avatar" style="width:${size}px;height:${size}px;background:#E5E7EB;color:#6B7280;font-size:${size*0.36}px;margin-left:-8px">+${names.length-4}</div>`;
+  return html + '</div>';
+}
+function renderPriority(pri) {
+  const p = PRIORITIES.find(x=>x.id===pri);
+  if (!p) return '';
+  return `<span class="priority-badge" style="color:${p.color}"><span class="priority-dot" style="background:${p.dot}"></span>${esc(p.label)}</span>`;
+}
+function renderTag(tag) {
+  const tc = getTagColor(tag);
+  return `<span class="tag-pill" style="background:${tc.bg};color:${tc.text}">${esc(tag)}</span>`;
+}
+function renderProgress(subtasks) {
+  if (!subtasks || !subtasks.length) return '';
+  const done = subtasks.filter(s=>s.done).length;
+  const pct = (done/subtasks.length)*100;
+  return `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${pct===100?'#059669':'#6366F1'}"></div></div><span class="progress-label">${done}/${subtasks.length}</span></div>`;
+}
+
+// ─── BOARD VIEW ──────────────────────────────────────────
+function renderBoard() {
+  const filtered = getFiltered();
+  let html = '<div class="board">';
+  COLUMNS.forEach(col => {
+    const colP = filtered.filter(p=>p.status===col.id);
+    html += `<div class="column" data-status="${col.id}" style="--col-bg:${col.bg}">
+      <div class="col-header"><span class="col-dot" style="background:${col.color}"></span><span class="col-label">${col.label}</span><span class="col-count">${colP.length}</span></div>
+      <div class="col-cards">`;
+    colP.forEach(p => {
+      const days = daysUntil(p.dueDate);
+      const overdue = days!==null && days<0 && p.status!=='done';
+      const dueSoon = days!==null && days>=0 && days<=3 && p.status!=='done';
+      html += `<div class="card" draggable="true" data-id="${p.id}">
+        <div class="card-top"><span class="card-name">${esc(p.name)}</span>${renderPriority(p.priority)}</div>
+        ${p.description ? `<div class="card-desc">${esc(p.description.length>80?p.description.slice(0,80)+'…':p.description)}</div>` : ''}
+        ${p.tags&&p.tags.length ? `<div class="card-tags">${p.tags.map(renderTag).join('')}</div>` : ''}
+        ${renderProgress(p.subtasks)}
+        <div class="card-bottom"><div class="card-bottom-left">${renderAvatarStack(p.assignees||[])}${p.credentials&&p.credentials.length?`<span class="cred-badge">🔐 ${p.credentials.length}</span>`:''}</div>
+        ${p.dueDate?`<span class="due-date" style="color:${overdue?'#DC2626':dueSoon?'#D97706':'#9CA3AF'}">${overdue?'⚠ ':''}${formatDate(p.dueDate)}</span>`:''}</div>
+      </div>`;
+    });
+    html += '</div></div>';
+  });
+  return html + '</div>';
+}
+
+// ─── LIST VIEW ───────────────────────────────────────────
+function renderList() {
+  const filtered = getFiltered();
+  let html = `<div class="list-table-wrap"><table class="list-table"><thead><tr>`;
+  ['Project','Status','Priority','Team','Due','Creds','Progress'].forEach(h => html += `<th>${h}</th>`);
+  html += '</tr></thead><tbody>';
+  filtered.forEach(p => {
+    const col = COLUMNS.find(c=>c.id===p.status);
+    const days = daysUntil(p.dueDate);
+    const overdue = days!==null && days<0 && p.status!=='done';
+    html += `<tr data-id="${p.id}">
+      <td><div class="list-project-name">${esc(p.name)}</div>${p.tags&&p.tags.length?`<div class="card-tags" style="margin-top:4px">${p.tags.map(renderTag).join('')}</div>`:''}</td>
+      <td><span class="status-pill" style="background:${col?col.bg:''};color:${col?col.color:''}">${col?col.label:''}</span></td>
+      <td>${renderPriority(p.priority)}</td>
+      <td>${renderAvatarStack(p.assignees||[])}</td>
+      <td style="color:${overdue?'#DC2626':'#6B7280'};font-weight:${overdue?700:500};font-size:12.5px">${formatDate(p.dueDate)}</td>
+      <td>${p.credentials&&p.credentials.length?`<span class="cred-badge">🔐 ${p.credentials.length}</span>`:`<span style="font-size:11px;color:#D1D5DB">—</span>`}</td>
+      <td style="min-width:120px">${renderProgress(p.subtasks)}</td>
+    </tr>`;
+  });
+  return html + '</tbody></table></div>';
+}
+
+// ─── TASKS VIEW ──────────────────────────────────────────
+function renderTasks() {
+  const filtered = getFiltered();
+  const colorById = buildColorById();
+  const colorByName = buildColorByName();
+  const allTasks = filtered.flatMap(p => (p.subtasks||[]).map(st => ({...st, projectId:p.id, projectName:p.name, projectStatus:p.status, projectPriority:p.priority, projectAssignees:p.assignees, projectDueDate:p.dueDate })));
+  const shown = tasksShowOnly==='all'?allTasks:tasksShowOnly==='done'?allTasks.filter(t=>t.done):allTasks.filter(t=>!t.done);
+  const total=allTasks.length, doneCount=allTasks.filter(t=>t.done).length, pending=total-doneCount;
+  const pct = total===0?0:Math.round((doneCount/total)*100);
+
+  // Donut SVG
+  const size=110, radius=(size-16)/2, circ=2*Math.PI*radius, offset=circ-(pct/100)*circ;
+  const donutColor = pct===100?'#059669':pct>=60?'#6366F1':pct>=30?'#D97706':'#EF4444';
+  const donutSvg = `<div style="position:relative;width:${size}px;height:${size}px"><svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${radius}" fill="none" stroke="#F3F4F6" stroke-width="10"/><circle cx="${size/2}" cy="${size/2}" r="${radius}" fill="none" stroke="${donutColor}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.6s ease"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:26px;font-weight:800;color:#111827;line-height:1">${pct}%</span><span style="font-size:10px;color:#9CA3AF;font-weight:600">complete</span></div></div>`;
+
+  // Stats
+  const statsData = [{label:'Total Tasks',value:total,color:'#111827',bg:'#F3F4F6'},{label:'Completed',value:doneCount,color:'#059669',bg:'#D1FAE5'},{label:'Pending',value:pending,color:'#D97706',bg:'#FEF3C7'}];
+  const statsHtml = statsData.map(s=>`<div class="stat-item"><div class="stat-box" style="background:${s.bg};color:${s.color}">${s.value}</div><span class="stat-label">${s.label}</span></div>`).join('');
+
+  // Project progress
+  const projectStats = filtered.filter(p=>p.subtasks&&p.subtasks.length>0).map(p=>{const t=p.subtasks.length,d=p.subtasks.filter(s=>s.done).length;return{id:p.id,name:p.name,total:t,done:d,pct:Math.round((d/t)*100),status:p.status};}).sort((a,b)=>a.pct-b.pct);
+  let projBarsHtml = '';
+  if (!projectStats.length) projBarsHtml = '<span style="font-size:13px;color:#9CA3AF">No subtasks yet</span>';
+  else projectStats.forEach(ps => {
+    const pc = colorById[ps.id]||PROJECT_PALETTE[0];
+    const col = COLUMNS.find(c=>c.id===ps.status);
+    projBarsHtml += `<div class="project-bar-row"><div class="project-bar-name"><span class="project-bar-name-dot" style="background:${pc.accent}"></span><span class="project-bar-name-text" title="${esc(ps.name)}">${esc(ps.name)}</span></div><div class="mini-bar"><div class="mini-bar-fill" style="width:${ps.pct}%;background:${ps.pct===100?'#059669':pc.accent}"></div></div><span class="project-bar-pct" style="color:${ps.pct===100?'#059669':'#6B7280'}">${ps.pct}%</span><span class="project-bar-count">${ps.done}/${ps.total}</span><span class="project-bar-status" style="background:${col?col.bg:''};color:${col?col.color:''}">${col?col.label:''}</span></div>`;
+  });
+
+  // Group tasks
+  const grouped = {};
+  shown.forEach(t => {
+    let key;
+    if (tasksGroupBy==='project') key = t.projectName;
+    else if (tasksGroupBy==='status') key = (COLUMNS.find(c=>c.id===t.projectStatus)||{}).label||t.projectStatus;
+    else key = (PRIORITIES.find(pr=>pr.id===t.projectPriority)||{}).label||t.projectPriority;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(t);
+  });
+
+  let groupsHtml = '';
+  if (!Object.keys(grouped).length) groupsHtml = '<div class="empty-state">No tasks match your filter.</div>';
+  else Object.entries(grouped).forEach(([groupName, tasks]) => {
+    const gDone = tasks.filter(t=>t.done).length;
+    const gPct = Math.round((gDone/tasks.length)*100);
+    const gc = colorByName[groupName]||PROJECT_PALETTE[0];
+    groupsHtml += `<div class="task-group" style="border-left:4px solid ${gc.accent}"><div class="task-group-header" style="background:${gc.bg}"><div class="task-group-left"><span class="task-group-dot" style="background:${gc.accent}"></span><span class="task-group-name" style="color:${gc.accent}">${esc(groupName)}</span><span class="task-group-badge">${gDone}/${tasks.length}</span></div><div class="task-group-progress"><div class="mini-bar" style="height:5px"><div class="mini-bar-fill" style="width:${gPct}%;background:${gPct===100?'#059669':gc.accent}"></div></div><span class="task-group-pct">${gPct}%</span></div></div>`;
+    tasks.forEach(task => {
+      const pri = PRIORITIES.find(pr=>pr.id===task.projectPriority);
+      const days = daysUntil(task.projectDueDate);
+      const overdue = days!==null && days<0 && task.projectStatus!=='done';
+      const tpc = colorById[task.projectId]||PROJECT_PALETTE[0];
+      let projectPill = '';
+      if (tasksGroupBy !== 'project') {
+        projectPill = `<span class="task-project-pill" style="color:${tpc.accent};background:${tpc.bg};border:1px solid ${tpc.light}" data-open-project="${task.projectId}" title="${esc(task.projectName)}">${esc(task.projectName)}</span>`;
+      }
+      groupsHtml += `<div class="task-row"><input type="checkbox" ${task.done?'checked':''} data-toggle-task="${task.projectId}:${task.id}"><span class="task-text${task.done?' done':''}">${esc(task.text)}</span>${projectPill}${pri?`<span class="task-priority-dot" title="${pri.label}" style="background:${pri.dot}"></span>`:''}${task.projectDueDate?`<span class="task-due" style="color:${overdue?'#DC2626':'#9CA3AF'}">${overdue?'⚠ ':''}${formatDate(task.projectDueDate)}</span>`:''}${renderAvatarStack(task.projectAssignees||[],20)}</div>`;
+    });
+    groupsHtml += '</div>';
+  });
+
+  return `<div class="tasks-view">
+    <div class="tasks-stats-row"><div class="tasks-donut-card">${donutSvg}<div style="display:flex;flex-direction:column;gap:12px">${statsHtml}</div></div><div class="tasks-progress-card"><h3 class="tasks-progress-title">Progress by Project</h3><div style="display:flex;flex-direction:column;gap:12px">${projBarsHtml}</div></div></div>
+    <div class="tasks-controls"><h3 class="tasks-heading">All Subtasks<span class="tasks-heading-count">${shown.length} task${shown.length!==1?'s':''}</span></h3><div class="tasks-selects"><select id="tasksShowOnly"><option value="all">All</option><option value="pending">Pending</option><option value="done">Done</option></select><select id="tasksGroupBy"><option value="project">Group by Project</option><option value="status">Group by Status</option><option value="priority">Group by Priority</option></select></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px">${groupsHtml}</div>
+  </div>`;
+}
+
+// ─── MODAL ───────────────────────────────────────────────
+function openModal(project) {
+  const isNew = !project;
+  const form = project ? JSON.parse(JSON.stringify(project)) : { id:uid(), name:'', description:'', status:'backlog', priority:'medium', assignees:['You'], dueDate:'', tags:[], created:Date.now(), subtasks:[], credentials:[] };
+  let showPasswords = {};
+
+  function renderModal() {
+    const html = `<div class="modal-overlay" id="modalOverlay">
+      <div class="modal-box" id="modalBox">
+        <div class="modal-header"><h2 class="modal-title">${isNew?'New Project':'Edit Project'}</h2><button class="modal-close" id="modalClose">✕</button></div>
+        <div class="form-fields">
+          <div><label class="form-label">Project Name</label><input class="form-input" id="fName" value="${esc(form.name)}" placeholder="e.g. Website Redesign"></div>
+          <div><label class="form-label">Description</label><textarea class="form-input" id="fDesc" style="min-height:70px;resize:vertical" placeholder="Brief project description…">${esc(form.description)}</textarea></div>
+          <div class="form-row">
+            <div><label class="form-label">Status</label><select class="form-input" id="fStatus">${COLUMNS.map(c=>`<option value="${c.id}"${form.status===c.id?' selected':''}>${c.label}</option>`).join('')}</select></div>
+            <div><label class="form-label">Priority</label><select class="form-input" id="fPriority">${PRIORITIES.map(p=>`<option value="${p.id}"${form.priority===p.id?' selected':''}>${p.label}</option>`).join('')}</select></div>
+          </div>
+          <div><label class="form-label">Due Date</label><input type="date" class="form-input" id="fDue" value="${form.dueDate}"></div>
+          <div><label class="form-label">Team Members</label><div class="team-chips">${AVATARS.map(a=>{const sel=form.assignees.includes(a.name);return`<div class="team-chip${sel?' selected':''}" data-member="${esc(a.name)}" style="--chip-color:${a.color};--chip-bg:${a.color}18"><span class="team-chip-avatar" style="background:${a.color}">${a.initials}</span>${esc(a.name)}</div>`;}).join('')}</div></div>
+          <div><label class="form-label">Tags</label><div class="card-tags" style="margin-bottom:8px">${form.tags.map(t=>`<span class="tag-pill" style="background:${getTagColor(t).bg};color:${getTagColor(t).text};cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 10px" data-remove-tag="${esc(t)}">${esc(t)} <span style="opacity:0.6">×</span></span>`).join('')}</div><div style="display:flex;gap:6px"><input class="form-input" id="fNewTag" style="flex:1" placeholder="Add tag…"></div></div>
+          <div><label class="form-label">Subtasks</label><div id="subtaskList">${form.subtasks.map((st,i)=>`<div class="subtask-row"><input type="checkbox" ${st.done?'checked':''} data-subtask-idx="${i}"><span class="subtask-text${st.done?' done':''}">${esc(st.text)}</span><button class="subtask-remove" data-remove-subtask="${i}">×</button></div>`).join('')}</div><div style="display:flex;gap:6px;margin-top:4px"><input class="form-input" id="fNewSubtask" style="flex:1" placeholder="Add subtask…"></div></div>
+          <div><label class="form-label"><span style="display:flex;align-items:center;gap:6px">🔐 Credentials <span style="font-size:10px;font-weight:500;color:#9CA3AF;text-transform:none;letter-spacing:0">(usernames & passwords)</span></span></label><div id="credList">${(form.credentials||[]).map(cred=>`<div class="cred-card"><div class="cred-header"><span class="cred-platform">${esc(cred.platform)}</span><div class="cred-actions"><button data-toggle-pw="${cred.id}" style="font-size:13px;color:#9CA3AF" title="${showPasswords[cred.id]?'Hide':'Show'} password">${showPasswords[cred.id]?'🙈':'👁'}</button><button data-remove-cred="${cred.id}" style="color:#D1D5DB;font-size:16px">×</button></div></div><div class="cred-grid"><div><span class="cred-label">USERNAME</span><div class="cred-value">${esc(cred.username)}</div></div><div><span class="cred-label">PASSWORD</span><div class="cred-value">${showPasswords[cred.id]?esc(cred.password):'••••••••'}</div></div></div></div>`).join('')}</div><div class="cred-add-wrap"><div class="cred-add-grid"><input class="form-input" id="fCredPlatform" style="font-size:12.5px;padding:8px 10px" placeholder="Platform"><input class="form-input" id="fCredUser" style="font-size:12.5px;padding:8px 10px" placeholder="Username"><input class="form-input" id="fCredPass" type="password" style="font-size:12.5px;padding:8px 10px" placeholder="Password"></div><button class="btn-add-cred" id="btnAddCred">+ Add Credential</button></div></div>
+        </div>
+        <div class="form-actions"><div>${!isNew?'<button class="btn-delete" id="btnDelete">Delete</button>':''}</div><div style="display:flex;gap:10px"><button class="btn-cancel" id="btnCancel">Cancel</button><button class="btn-save" id="btnSave">${isNew?'Create Project':'Save Changes'}</button></div></div>
+      </div>
+    </div>`;
+
+    let container = document.getElementById('modalContainer');
+    if (!container) { container = document.createElement('div'); container.id = 'modalContainer'; document.body.appendChild(container); }
+    container.innerHTML = html;
+
+    // Events
+    const close = () => { container.innerHTML = ''; };
+    document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') close(); });
+    document.getElementById('modalClose').addEventListener('click', close);
+    document.getElementById('btnCancel').addEventListener('click', close);
+
+    // Team member toggle
+    container.querySelectorAll('.team-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const name = chip.dataset.member;
+        const idx = form.assignees.indexOf(name);
+        if (idx >= 0) form.assignees.splice(idx, 1); else form.assignees.push(name);
+        renderModal();
+      });
+    });
+
+    // Remove tag
+    container.querySelectorAll('[data-remove-tag]').forEach(el => {
+      el.addEventListener('click', () => { form.tags = form.tags.filter(t => t !== el.dataset.removeTag); renderModal(); });
+    });
+
+    // New tag
+    document.getElementById('fNewTag').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && !form.tags.includes(v)) { form.tags.push(v); renderModal(); } }
+    });
+
+    // Subtask toggle
+    container.querySelectorAll('[data-subtask-idx]').forEach(cb => {
+      cb.addEventListener('change', () => { form.subtasks[+cb.dataset.subtaskIdx].done = cb.checked; renderModal(); });
+    });
+
+    // Remove subtask
+    container.querySelectorAll('[data-remove-subtask]').forEach(btn => {
+      btn.addEventListener('click', () => { form.subtasks.splice(+btn.dataset.removeSubtask, 1); renderModal(); });
+    });
+
+    // New subtask
+    document.getElementById('fNewSubtask').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) { form.subtasks.push({id:uid(),text:v,done:false}); renderModal(); } }
+    });
+
+    // Toggle password visibility
+    container.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+      btn.addEventListener('click', () => { showPasswords[btn.dataset.togglePw] = !showPasswords[btn.dataset.togglePw]; renderModal(); });
+    });
+
+    // Remove credential
+    container.querySelectorAll('[data-remove-cred]').forEach(btn => {
+      btn.addEventListener('click', () => { form.credentials = form.credentials.filter(c => c.id !== btn.dataset.removeCred); renderModal(); });
+    });
+
+    // Add credential
+    document.getElementById('btnAddCred').addEventListener('click', () => {
+      const plat = document.getElementById('fCredPlatform').value.trim();
+      const user = document.getElementById('fCredUser').value.trim();
+      const pass = document.getElementById('fCredPass').value;
+      if (plat && user) { form.credentials.push({id:uid(),platform:plat,username:user,password:pass}); renderModal(); }
+    });
+
+    // Delete
+    if (!isNew) {
+      document.getElementById('btnDelete').addEventListener('click', async () => {
+        projects = projects.filter(p => p.id !== form.id);
+        await apiDelete(form.id);
+        close();
+        render();
+      });
+    }
+
+    // Save
+    document.getElementById('btnSave').addEventListener('click', async () => {
+      form.name = document.getElementById('fName').value.trim();
+      form.description = document.getElementById('fDesc').value.trim();
+      form.status = document.getElementById('fStatus').value;
+      form.priority = document.getElementById('fPriority').value;
+      form.dueDate = document.getElementById('fDue').value;
+      if (!form.name) return;
+      const idx = projects.findIndex(p => p.id === form.id);
+      if (idx >= 0) projects[idx] = form; else projects.push(form);
+      await apiSave(form);
+      close();
+      render();
+    });
+  }
+  renderModal();
+}
+
+// ─── MAIN RENDER ─────────────────────────────────────────
+function render() {
+  const stats = getStats();
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <header class="header">
+      <div class="header-left">
+        <div class="header-logo">◈</div>
+        <div><div class="header-title">Project Tracker</div><div class="header-sub">${stats.total} projects · ${stats.done} completed · ${stats.overdue>0?stats.overdue+' overdue':'on track'}</div></div>
+      </div>
+      <div class="header-right">
+        <div class="search-wrap"><span class="search-icon">⌕</span><input id="searchInput" placeholder="Search projects…" value="${esc(searchQuery)}"></div>
+        <select class="filter-select" id="filterPriority"><option value="all">All Priorities</option>${PRIORITIES.map(p=>`<option value="${p.id}"${filterPriority===p.id?' selected':''}>${p.label}</option>`).join('')}</select>
+        <select class="filter-select" id="filterAssignee"><option value="all">All Members</option>${AVATARS.map(a=>`<option value="${a.name}"${filterAssignee===a.name?' selected':''}>${a.name}</option>`).join('')}</select>
+        <div class="view-toggle">${['board','list','tasks'].map(v=>`<button class="${currentView===v?'active':''}" data-view="${v}">${v}</button>`).join('')}</div>
+        <button class="btn-new" id="btnNewProject"><span style="font-size:16px;line-height:1">+</span> New</button>
+      </div>
+    </header>
+    <div class="content">${currentView==='board'?renderBoard():currentView==='list'?renderList():renderTasks()}</div>
+  `;
+  bindEvents();
+}
+
+function bindEvents() {
+  // Search
+  document.getElementById('searchInput').addEventListener('input', e => { searchQuery = e.target.value; render(); });
+  // Filters
+  document.getElementById('filterPriority').addEventListener('change', e => { filterPriority = e.target.value; render(); });
+  document.getElementById('filterAssignee').addEventListener('change', e => { filterAssignee = e.target.value; render(); });
+  // View toggle
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => { currentView = btn.dataset.view; render(); });
+  });
+  // New project
+  document.getElementById('btnNewProject').addEventListener('click', () => openModal(null));
+
+  // Board: card click + drag
+  if (currentView === 'board') {
+    document.querySelectorAll('.card').forEach(card => {
+      card.addEventListener('click', () => {
+        const p = projects.find(x => x.id === card.dataset.id);
+        if (p) openModal(p);
+      });
+      card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.id); });
+    });
+    document.querySelectorAll('.column').forEach(col => {
+      col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', async e => {
+        e.preventDefault(); col.classList.remove('drag-over');
+        const id = e.dataTransfer.getData('text/plain');
+        const p = projects.find(x => x.id === id);
+        if (p) { p.status = col.dataset.status; await apiSave(p); render(); }
+      });
+    });
+  }
+
+  // List: row click
+  if (currentView === 'list') {
+    document.querySelectorAll('.list-table tbody tr').forEach(row => {
+      row.addEventListener('click', () => {
+        const p = projects.find(x => x.id === row.dataset.id);
+        if (p) openModal(p);
+      });
+    });
+  }
+
+  // Tasks: controls + interactions
+  if (currentView === 'tasks') {
+    const showSel = document.getElementById('tasksShowOnly');
+    const groupSel = document.getElementById('tasksGroupBy');
+    if (showSel) { showSel.value = tasksShowOnly; showSel.addEventListener('change', e => { tasksShowOnly = e.target.value; render(); }); }
+    if (groupSel) { groupSel.value = tasksGroupBy; groupSel.addEventListener('change', e => { tasksGroupBy = e.target.value; render(); }); }
+
+    // Toggle subtask
+    document.querySelectorAll('[data-toggle-task]').forEach(cb => {
+      cb.addEventListener('change', async () => {
+        const [pid, sid] = cb.dataset.toggleTask.split(':');
+        const p = projects.find(x => x.id === pid);
+        if (p) {
+          const st = p.subtasks.find(s => s.id === sid);
+          if (st) { st.done = cb.checked; await apiSave(p); render(); }
+        }
+      });
+    });
+
+    // Open project from pill
+    document.querySelectorAll('[data-open-project]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const p = projects.find(x => x.id === el.dataset.openProject);
+        if (p) openModal(p);
+      });
+    });
+  }
+}
+
+// ─── INIT ────────────────────────────────────────────────
+async function init() {
+  try {
+    await apiSeed(DEFAULT_PROJECTS);
+    projects = await apiGet();
+    if (!projects.length) { projects = DEFAULT_PROJECTS; await apiSaveAll(projects); }
+  } catch (e) {
+    console.warn('API unavailable, using local data:', e);
+    projects = DEFAULT_PROJECTS;
+  }
+  render();
+}
+init();
+</script>
+</body>
+</html>
