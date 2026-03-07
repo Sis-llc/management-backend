@@ -214,9 +214,10 @@ function loadMembersFromLocal(){try{const d=localStorage.getItem(MEMBERS_KEY);re
 
 const API_BASE=window.location.origin+'/api';let useApi=false;
 async function apiGet(){const r=await fetch(API_BASE+'/projects');if(!r.ok)throw new Error();return r.json()}
-async function apiSave(p){saveToLocal();if(useApi)try{await fetch(API_BASE+'/projects/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})}catch(e){}}
-async function apiDelete(id){saveToLocal();if(useApi)try{await fetch(API_BASE+'/projects/'+id,{method:'DELETE'})}catch(e){}}
-async function apiSeed(ps){if(useApi)try{await fetch(API_BASE+'/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ps)})}catch(e){}}
+async function apiSave(p){if(useApi){try{await fetch(API_BASE+'/projects/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});await syncFromServer()}catch(e){}}saveToLocal()}
+async function apiDelete(id){if(useApi){try{await fetch(API_BASE+'/projects/'+id,{method:'DELETE'});await syncFromServer()}catch(e){}}saveToLocal()}
+async function apiSeed(ps){try{await fetch(API_BASE+'/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ps)})}catch(e){}}
+async function syncFromServer(){if(!useApi)return;try{const r=await apiGet();if(r&&Array.isArray(r)){projects=r;saveToLocal()}}catch(e){}}
 
 function renderAvatarStack(names,size=24){let h='<div class="avatar-stack">';names.slice(0,4).forEach((name,i)=>{const a=getAvatar(name);h+=`<div class="avatar" title="${esc(name)}" style="width:${size}px;height:${size}px;background:${a.color};font-size:${size*0.38}px;margin-left:${i>0?-7:0}px;z-index:${names.length-i}">${esc(a.initials)}</div>`});if(names.length>4)h+=`<div class="avatar" style="width:${size}px;height:${size}px;background:#E5E7EB;color:#6B7280;font-size:${size*0.36}px;margin-left:-7px">+${names.length-4}</div>`;return h+'</div>'}
 function renderPriority(pri){const p=PRIORITIES.find(x=>x.id===pri);if(!p)return '';return `<span class="priority-badge" style="color:${p.color}"><span class="priority-dot" style="background:${p.dot}"></span>${esc(p.label)}</span>`}
@@ -257,7 +258,19 @@ if(currentView==='board'){document.querySelectorAll('.card').forEach(card=>{card
 if(currentView==='list'){document.querySelectorAll('.list-table tbody tr').forEach(row=>{row.addEventListener('click',()=>{const p=projects.find(x=>x.id===row.dataset.id);if(p)openModal(p)})})}
 if(currentView==='tasks'){const ss=document.getElementById('tasksShowOnly'),gs=document.getElementById('tasksGroupBy');if(ss){ss.value=tasksShowOnly;ss.addEventListener('change',e=>{tasksShowOnly=e.target.value;render()})}if(gs){gs.value=tasksGroupBy;gs.addEventListener('change',e=>{tasksGroupBy=e.target.value;render()})}document.querySelectorAll('[data-toggle-task]').forEach(cb=>{cb.addEventListener('change',async()=>{const[pid,sid]=cb.dataset.toggleTask.split(':');const p=projects.find(x=>x.id===pid);if(p){const st=p.subtasks.find(s=>s.id===sid);if(st){st.done=cb.checked;await apiSave(p);render()}}})});document.querySelectorAll('[data-open-project]').forEach(el=>{el.addEventListener('click',e=>{e.stopPropagation();const p=projects.find(x=>x.id===el.dataset.openProject);if(p)openModal(p)})})}}
 
-async function init(){try{const lm=loadMembersFromLocal();teamMembers=lm&&lm.length?lm:DEFAULT_MEMBERS}catch(e){teamMembers=DEFAULT_MEMBERS}try{const lp=loadFromLocal();if(lp&&lp.length&&Array.isArray(lp))projects=lp}catch(e){projects=[]}try{await apiSeed(DEFAULT_PROJECTS);const r=await apiGet();if(r&&r.length){useApi=true;projects=r;saveToLocal()}}catch(e){}if(!projects.length){projects=JSON.parse(JSON.stringify(DEFAULT_PROJECTS));saveToLocal()}render()}
+async function init(){try{const lm=loadMembersFromLocal();teamMembers=lm&&lm.length?lm:DEFAULT_MEMBERS}catch(e){teamMembers=DEFAULT_MEMBERS}
+
+// Try server first (Railway)
+try{const r=await apiGet();if(r&&Array.isArray(r)){useApi=true;projects=r;saveToLocal()}}catch(e){
+// Server unavailable — fall back to localStorage
+try{const lp=loadFromLocal();if(lp&&lp.length&&Array.isArray(lp))projects=lp}catch(e2){projects=[]}}
+
+if(!projects.length){projects=JSON.parse(JSON.stringify(DEFAULT_PROJECTS));saveToLocal();if(useApi)try{for(const p of projects){await fetch(API_BASE+'/projects/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})}}catch(e){}}
+
+render();
+
+// Auto-refresh from server every 30 seconds so team sees changes
+if(useApi){setInterval(async()=>{try{const modal=document.getElementById('modalContainer');if(modal&&modal.innerHTML)return;const r=await apiGet();if(r&&Array.isArray(r)){projects=r;saveToLocal();render()}}catch(e){}},30000)}}
 init();
 </script>
 </body>
